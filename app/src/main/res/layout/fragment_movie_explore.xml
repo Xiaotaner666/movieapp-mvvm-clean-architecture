@@ -74,6 +74,37 @@
 
                     <TextView
                         style="@style/TitleDayNight"
+                        android:text="@string/title_recommended_for_you" />
+
+                    <TextView
+                        android:id="@+id/tvRecommendSeeAll"
+                        style="@style/SeeAll"
+                        android:text="SEE ALL" />
+
+                </androidx.constraintlayout.widget.ConstraintLayout>
+
+                <TextView
+                    android:id="@+id/tvRecommendationHistory"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:layout_marginBottom="8dp"
+                    android:text="Tap a recommended movie to use it as your viewing history."
+                    android:textSize="12sp"
+                    android:textColor="@color/gray" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvRecommend"
+                    style="@style/RecyclerView"
+                    fixedSize="@{true}"
+                    isNested="@{true}"
+                    android:adapter="@{fragment.adapterRecommended}" />
+
+                <androidx.constraintlayout.widget.ConstraintLayout style="@style/TitleParent">
+
+                    <TextView
+                        style="@style/TitleDayNight"
                         android:text="@string/title_popular_movies" />
 
                     <TextView

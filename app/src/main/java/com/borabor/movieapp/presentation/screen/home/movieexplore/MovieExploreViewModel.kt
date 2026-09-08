@@ -1,6 +1,9 @@
 package com.borabor.movieapp.presentation.screen.home.movieexplore
 
 import androidx.lifecycle.viewModelScope
+import com.borabor.movieapp.data.remote.api.RecommendRetrofitClient
+import com.borabor.movieapp.data.remote.dto.RecommendRequestDTO
+import com.borabor.movieapp.data.remote.dto.RecommendedMovieDTO
 import com.borabor.movieapp.domain.model.Movie
 import com.borabor.movieapp.domain.model.MovieList
 import com.borabor.movieapp.domain.usecase.GetList
@@ -45,6 +48,16 @@ class MovieExploreViewModel @Inject constructor(
     private val _upcomingMovies = MutableStateFlow(emptyList<Movie>())
     val upcomingMovies get() = _upcomingMovies.asStateFlow()
 
+    private val _backendRecommendations = MutableStateFlow(emptyList<RecommendedMovieDTO>())
+    val backendRecommendations get() = _backendRecommendations.asStateFlow()
+
+    private val selectedHistoryMovies = mutableListOf<RecommendedMovieDTO>()
+
+    private val _selectedHistoryText = MutableStateFlow(
+        "Tap a recommended movie to use it as your viewing history."
+    )
+    val selectedHistoryText get() = _selectedHistoryText.asStateFlow()
+
     private var pagePopular = 1
     private var pageTopRated = 1
     private var pageNowPlaying = 1
@@ -72,6 +85,7 @@ class MovieExploreViewModel @Inject constructor(
             when (response) {
                 is Resource.Success -> {
                     val movieList = (response.data as MovieList).results
+
                     when (listId) {
                         Constants.LIST_ID_POPULAR -> _popularMovies.value += movieList
                         Constants.LIST_ID_TOP_RATED -> _topRatedMovies.value += movieList
@@ -79,6 +93,7 @@ class MovieExploreViewModel @Inject constructor(
                         Constants.LIST_ID_UPCOMING -> _upcomingMovies.value += movieList
                         else -> _trendingMovies.value = movieList
                     }
+
                     areResponsesSuccessful.add(true)
                     isInitial = false
                 }
@@ -89,6 +104,59 @@ class MovieExploreViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private fun fetchBackendRecommendations() {
+        viewModelScope.launch {
+            try {
+                val historyMovieIds = if (selectedHistoryMovies.isEmpty()) {
+                    listOf(1, 260, 1196, 1210)
+                } else {
+                    selectedHistoryMovies.map { it.movieId }
+                }
+
+                val response = RecommendRetrofitClient.api.getRecommendations(
+                    RecommendRequestDTO(
+                        historyMovieIds = historyMovieIds,
+                        topK = 10
+                    )
+                )
+
+                _backendRecommendations.value = response.recommendations
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _backendRecommendations.value = emptyList()
+            }
+        }
+    }
+
+    fun onRecommendedMovieClicked(movie: RecommendedMovieDTO) {
+        val alreadySelected = selectedHistoryMovies.any {
+            it.movieId == movie.movieId
+        }
+
+        if (!alreadySelected) {
+            selectedHistoryMovies.add(movie)
+        }
+
+        updateSelectedHistoryText()
+        fetchBackendRecommendations()
+    }
+
+    private fun updateSelectedHistoryText() {
+        if (selectedHistoryMovies.isEmpty()) {
+            _selectedHistoryText.value =
+                "Tap a recommended movie to use it as your viewing history."
+            return
+        }
+
+        val selectedTitles = selectedHistoryMovies
+            .takeLast(3)
+            .joinToString(" → ") {
+                it.title ?: "Movie ${it.movieId}"
+            }
+
+        _selectedHistoryText.value = "Current history: $selectedTitles"
     }
 
     fun onLoadMore(type: Any?) {
@@ -143,6 +211,8 @@ class MovieExploreViewModel @Inject constructor(
     }
 
     fun initRequests() {
+        fetchBackendRecommendations()
+
         viewModelScope.launch {
             coroutineScope {
                 launch {
@@ -152,6 +222,7 @@ class MovieExploreViewModel @Inject constructor(
                     fetchList(Constants.LIST_ID_UPCOMING)
                 }
             }
+
             setUiState()
         }
     }

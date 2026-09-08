@@ -24,6 +24,7 @@ object Constants {
     const val PERSON_TV_CREDITS_LIST = "personTvCreditsList"
     const val MOVIE_RECOMMENDATIONS_LIST = "movieRecommendationsList"
     const val TV_RECOMMENDATIONS_LIST = "tvRecommendationsList"
+    const val BACKEND_RECOMMENDATIONS_LIST = "backendRecommendationsList"
 
     const val SEASON_NUMBER = "seasonNumber"
     const val EPISODE_NUMBER = "episodeNumber"

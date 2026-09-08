@@ -1,5 +1,11 @@
 package com.borabor.movieapp.presentation.screen.home.movieexplore
 
+import androidx.core.os.bundleOf
+import androidx.navigation.fragment.findNavController
+import com.borabor.movieapp.util.Constants
+import com.borabor.movieapp.util.Content
+import com.borabor.movieapp.util.Detail
+import com.borabor.movieapp.util.BackendRecommendationStore
 import android.os.Bundle
 import android.view.MotionEvent
 import android.view.View
@@ -11,6 +17,7 @@ import androidx.fragment.app.viewModels
 import com.borabor.movieapp.R
 import com.borabor.movieapp.databinding.FragmentMovieExploreBinding
 import com.borabor.movieapp.presentation.adapter.MovieAdapter
+import com.borabor.movieapp.presentation.adapter.RecommendationAdapter
 import com.borabor.movieapp.presentation.base.BaseFragment
 import com.borabor.movieapp.util.playYouTubeVideo
 import dagger.hilt.android.AndroidEntryPoint
@@ -26,12 +33,23 @@ class MovieExploreFragment : BaseFragment<FragmentMovieExploreBinding>(R.layout.
     val adapterNowPlaying = MovieAdapter()
     val adapterUpcoming = MovieAdapter()
 
+    val adapterRecommended = RecommendationAdapter { movie ->
+        viewModel.onRecommendedMovieClicked(movie)
+
+        showSnackbar(
+            message = "Added to history: ${movie.title}",
+            indefinite = false,
+            anchor = true
+        )
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
         manageViewPagerAdapterLifecycle(binding.vpTrendings, true)
 
         manageRecyclerViewAdapterLifecycle(
+            binding.rvRecommend,
             binding.rvPopular,
             binding.rvTopRated,
             binding.rvNowPlaying,
@@ -39,10 +57,13 @@ class MovieExploreFragment : BaseFragment<FragmentMovieExploreBinding>(R.layout.
         )
 
         setupSpinner()
+        setupRecommendationSeeAll()
 
         collectFlows(
             listOf(
                 ::collectTrendingMovies,
+                ::collectBackendRecommendations,
+                ::collectSelectedHistoryText,
                 ::collectPopularMovies,
                 ::collectTopRatedMovies,
                 ::collectNowPlayingMovies,
@@ -54,20 +75,39 @@ class MovieExploreFragment : BaseFragment<FragmentMovieExploreBinding>(R.layout.
 
     private fun playTrailer(movieId: Int) {
         val videoKey = viewModel.getTrendingMovieTrailerKey(movieId)
-        if (videoKey.isEmpty()) showSnackbar(
-            message = getString(R.string.trending_trailer_error),
-            indefinite = false,
-            anchor = true
-        ) else playYouTubeVideo(videoKey)
+
+        if (videoKey.isEmpty()) {
+            showSnackbar(
+                message = getString(R.string.trending_trailer_error),
+                indefinite = false,
+                anchor = true
+            )
+        } else {
+            playYouTubeVideo(videoKey)
+        }
     }
 
     private fun setupSpinner() {
         val items = resources.getStringArray(R.array.viable_countries)
-        val spinnerAdapter = object : ArrayAdapter<String>(requireContext(), android.R.layout.simple_spinner_dropdown_item, items) {
+
+        val spinnerAdapter = object : ArrayAdapter<String>(
+            requireContext(),
+            android.R.layout.simple_spinner_dropdown_item,
+            items
+        ) {
             override fun isEnabled(position: Int): Boolean = position != 0
 
-            override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val view: TextView = super.getDropDownView(position, convertView, parent) as TextView
+            override fun getDropDownView(
+                position: Int,
+                convertView: View?,
+                parent: ViewGroup
+            ): View {
+                val view: TextView = super.getDropDownView(
+                    position,
+                    convertView,
+                    parent
+                ) as TextView
+
                 view.text = items[position].split(",")[0]
                 return view
             }
@@ -76,16 +116,28 @@ class MovieExploreFragment : BaseFragment<FragmentMovieExploreBinding>(R.layout.
         val listener = object : AdapterView.OnItemSelectedListener, View.OnTouchListener {
             var isTouch = false
 
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+            override fun onItemSelected(
+                parent: AdapterView<*>?,
+                view: View?,
+                position: Int,
+                id: Long
+            ) {
                 if (position == 0) return
 
                 val selectedItem = parent?.getItemAtPosition(position).toString().split(",")
                 val countryName = selectedItem[0]
                 val countryCode = selectedItem[1]
 
-                view?.let { (it as TextView).text = countryName }
+                view?.let {
+                    (it as TextView).text = countryName
+                }
 
-                if (isTouch) viewModel.getNowPlayingMoviesInSelectedRegion(countryName, countryCode)
+                if (isTouch) {
+                    viewModel.getNowPlayingMoviesInSelectedRegion(
+                        countryName,
+                        countryCode
+                    )
+                }
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) {}
@@ -103,9 +155,42 @@ class MovieExploreFragment : BaseFragment<FragmentMovieExploreBinding>(R.layout.
         }
     }
 
+    private fun setupRecommendationSeeAll() {
+        binding.tvRecommendSeeAll.setOnClickListener {
+            BackendRecommendationStore.recommendations = viewModel.backendRecommendations.value
+
+            val bundle = bundleOf(
+                Constants.CONTENT_TYPE to Content.RECOMMENDATIONS,
+                Constants.DETAIL_TYPE to Detail.MOVIE,
+                Constants.GENRE_ID to 0,
+                Constants.LIST_ID to null,
+                Constants.TITLE to getString(R.string.title_recommended_for_you),
+                Constants.BACKGROUND_COLOR to 0,
+                Constants.REGION to null
+            )
+
+            findNavController().navigate(
+                R.id.action_global_seeAllFragment,
+                bundle
+            )
+        }
+    }
+
     private suspend fun collectTrendingMovies() {
         viewModel.trendingMovies.collect { trendingMovies ->
             adapterTrending.submitList(trendingMovies.take(10))
+        }
+    }
+
+    private suspend fun collectBackendRecommendations() {
+        viewModel.backendRecommendations.collect { recommendations ->
+            adapterRecommended.submitList(recommendations)
+        }
+    }
+
+    private suspend fun collectSelectedHistoryText() {
+        viewModel.selectedHistoryText.collect { text ->
+            binding.tvRecommendationHistory.text = text
         }
     }
 
@@ -135,13 +220,15 @@ class MovieExploreFragment : BaseFragment<FragmentMovieExploreBinding>(R.layout.
 
     private suspend fun collectUiState() {
         viewModel.uiState.collect { state ->
-            if (state.isError) showSnackbar(
-                message = state.errorText!!,
-                actionText = getString(R.string.button_retry),
-                anchor = true
-            ) {
-                viewModel.retryConnection {
-                    viewModel.initRequests()
+            if (state.isError) {
+                showSnackbar(
+                    message = state.errorText!!,
+                    actionText = getString(R.string.button_retry),
+                    anchor = true
+                ) {
+                    viewModel.retryConnection {
+                        viewModel.initRequests()
+                    }
                 }
             }
         }

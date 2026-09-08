@@ -6,6 +6,9 @@ import android.view.View
 import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.GridLayoutManager
+import com.borabor.movieapp.data.remote.dto.RecommendedMovieDTO
+import com.borabor.movieapp.presentation.adapter.RecommendationAdapter
+import com.borabor.movieapp.util.BackendRecommendationStore
 import com.borabor.movieapp.R
 import com.borabor.movieapp.databinding.FragmentSeeAllBinding
 import com.borabor.movieapp.domain.model.Image
@@ -33,6 +36,7 @@ class SeeAllFragment : BaseFragment<FragmentSeeAllBinding>(R.layout.fragment_see
     private val movieAdapter by lazy { MovieAdapter(isGrid = true) }
     private val tvAdapter by lazy { TvAdapter(isGrid = true) }
     private val personAdapter by lazy { PersonAdapter(isGrid = true) }
+    private val recommendationAdapter by lazy { RecommendationAdapter(isGrid = true) }
 
     private var detailType: Parcelable? = null
     private var genreId: Int? = null
@@ -45,6 +49,7 @@ class SeeAllFragment : BaseFragment<FragmentSeeAllBinding>(R.layout.fragment_see
     private var personTvCreditsList: List<Tv>? = null
     private var movieRecommendationsList: List<Movie>? = null
     private var tvRecommendationsList: List<Tv>? = null
+    private var backendRecommendationsList: List<RecommendedMovieDTO>? = null
 
     var contentType: Parcelable? = null
     var title: String? = null
@@ -82,6 +87,7 @@ class SeeAllFragment : BaseFragment<FragmentSeeAllBinding>(R.layout.fragment_see
         personTvCreditsList = args.personTvCreditsList?.toList()
         movieRecommendationsList = args.movieRecommendationsList?.toList()
         tvRecommendationsList = args.tvRecommendationsList?.toList()
+        backendRecommendationsList = BackendRecommendationStore.recommendations
         title = args.title +
                 if (contentType == Content.GENRE) {
                     " " + if (detailType == Detail.MOVIE) getString(R.string.title_movies) else getString(R.string.title_tv_shows)
@@ -130,20 +136,26 @@ class SeeAllFragment : BaseFragment<FragmentSeeAllBinding>(R.layout.fragment_see
             }
 
             Content.RECOMMENDATIONS -> {
-                when (detailType) {
-                    Detail.MOVIE -> {
-                        MovieAdapter(isGrid = true).apply {
-                            submitList(movieRecommendationsList)
-                        }
+                if (!backendRecommendationsList.isNullOrEmpty()) {
+                    recommendationAdapter.apply {
+                        submitList(backendRecommendationsList)
                     }
-
-                    Detail.TV -> {
-                        TvAdapter(isGrid = true).apply {
-                            submitList(tvRecommendationsList)
+                } else {
+                    when (detailType) {
+                        Detail.MOVIE -> {
+                            MovieAdapter(isGrid = true).apply {
+                                submitList(movieRecommendationsList)
+                            }
                         }
-                    }
 
-                    else -> throw IllegalArgumentException(Constants.ILLEGAL_ARGUMENT_DETAIL_TYPE)
+                        Detail.TV -> {
+                            TvAdapter(isGrid = true).apply {
+                                submitList(tvRecommendationsList)
+                            }
+                        }
+
+                        else -> throw IllegalArgumentException(Constants.ILLEGAL_ARGUMENT_DETAIL_TYPE)
+                    }
                 }
             }
 
